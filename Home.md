@@ -1,23 +1,48 @@
-This is the Homepage for the tergmLite Package.
-
-## Network Change Statistics
 The following is an outline of the change statistics and other processes that must be updated at each time step for the ERGM network statistics commonly used in our research. The goal is to have an automated process for updating these given an ERGM formula, but for now this must be handled with user-defined modules.
 
 
 ### edges
 
+```r
+inputs <- c(0, 1, 0) # not changed
+mf$terms[[1]]$maxval <- maxdyads
+```
 
-### concurrent
+### concurrent (by a categorical variable)
 
+```r
+nodecov <- dat$attr$male
+u <- sort(unique(nodecov))
+nodecov <- match(nodecov, u)
+ui <- seq(along = u)
+inputs <- c(ui, nodecov)
+
+outputs <- c(0, 2, length(inputs), inputs)
+mf$terms[[2]]$inputs <- outputs
+mf$terms[[2]]$maxval <- n
+```
 
 ### nodematch
 
+```r
+nodecov <- dat$attr$male
+u <- sort(unique(nodecov))
+nodecov <- match(nodecov, u, nomatch = length(u) + 1)
+inputs <- nodecov
+mf$terms[[2]]$inputs <- c(0, 1, length(inputs), inputs)
+```  
 
 ### absdiff
 
 
 ### absdiffby
 
-
+```r
+nodecov <- dat$attr$age
+nodeby <- dat$attr$male
+offsetVal <- mf$terms[[3]]$inputs[4]
+inputs <- c(offsetVal, nodecov, nodeby)
+mf$terms[[3]]$inputs <- c(0, 1, length(inputs), inputs)
+```
 
 
