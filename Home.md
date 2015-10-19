@@ -31,8 +31,24 @@ mf$terms[[2]]$maxval <- n
 
 ### nodefactor
 
+#### single attribute
+
 ```r
 nodecov <- dat$attr$deg.pers
+u <- sort(unique(nodecov))
+u <- u[-1] # remove base values here
+nodecov <- match(nodecov, u, nomatch = length(u) + 1)
+ui <- seq(along = u)
+inputs <- c(ui, nodecov)
+mf$terms[[2]]$inputs <- c(length(ui), length(mf$terms[[2]]$coef.names), length(inputs), inputs)
+```
+
+#### double attribute
+
+```r
+nodecov <- do.call(paste, c(sapply(c("deg.main", "deg.pers"), 
+                                   function(oneattr) dat$attr[[oneattr]], 
+                                   simplify = FALSE), sep = "."))
 u <- sort(unique(nodecov))
 u <- u[-1] # remove base values here
 nodecov <- match(nodecov, u, nomatch = length(u) + 1)
