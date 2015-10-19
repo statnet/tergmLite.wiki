@@ -36,6 +36,22 @@ mf$terms[[2]]$inputs <- c(length(ui), length(mf$terms[[2]]$coef.names), length(i
 
 ### nodematch
 
+#### diff = TRUE, keep = 1:2
+
+```r
+nodecov <- dat$attr$role.class
+u <- sort(unique(nodecov))
+u <- u[1:2] # keep = 1:2
+nodecov <- match(nodecov, u, nomatch = length(u) + 1)
+dontmatch <- nodecov == (length(u) + 1)
+nodecov[dontmatch] <- length(u) + (1:sum(dontmatch))
+ui <- seq(along = u)
+inputs <- c(ui, nodecov)
+mf$terms[[4]]$inputs <- c(0, length(mf$terms[[4]]$coef.names), length(inputs), inputs)
+```
+
+#### diff = FALSE
+
 ```r
 nodecov <- dat$attr$male
 u <- sort(unique(nodecov))
@@ -56,4 +72,3 @@ offsetVal <- mf$terms[[3]]$inputs[4]
 inputs <- c(offsetVal, nodecov, nodeby)
 mf$terms[[3]]$inputs <- c(0, 1, length(inputs), inputs)
 ```
-
