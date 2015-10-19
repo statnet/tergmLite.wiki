@@ -8,8 +8,15 @@ inputs <- c(0, 1, 0) # not changed
 mf$terms[[1]]$maxval <- maxdyads
 ```
 
-### concurrent (by a categorical variable)
+### concurrent
 
+#### not by variable
+
+```r
+mf$terms[[3]]$maxval <- n
+```
+
+#### by variable
 ```r
 nodecov <- dat$attr$male
 u <- sort(unique(nodecov))
