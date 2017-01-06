@@ -3,7 +3,8 @@ Reading and writing network class objects was the primary computational bottlene
 This page outlines the changes made to the earlier EpiModelHIV codebase, which evolved from Mardham, to handle the tergmLite simulation framework. We go through module-by-module the changes made and the basic reasons why.
 
 ## Initialize module
-1) Create dat$el and dat$p for MSM, use stergm_prep and ergm_prep functions within tergmLite
+1) Create `dat$el` and `dat$p`, use `stergm_prep` and `ergm_prep` functions within tergmLite. `dat$el` is the matrix class edgelist and `dat$p` is the ergm-based list structure of network-related parameters like nodal and graph-level covariates.
+
 ```r
 ### Lines 45-60
   dat$el <- list()
@@ -24,58 +25,17 @@ This page outlines the changes made to the earlier EpiModelHIV codebase, which e
   dat$p[[3]] <- p
 ```
 
-2) Update dat$el and dat$p for MSM population
-
+2) Reinitialization for restarting simulations. This requires resetting the necessary components from a completed simulation back onto dat. These two components must be written out to the burn-in sim object.
 ```r
 ## Lines 742-743
   dat$el <- x$el[[s]]
   dat$p <- x$p[[s]]
 ```
 
-3) Create dat$el and dat$p for heterosexual population
-
-```r
-## Lines 789-797
- nw <- simulate(x$fit, control = control.simulate.ergm(MCMC.burnin = 1e6))
-
-  dat$el <- as.edgelist(nw)
-  attributes(dat$el)$vnames <- NULL
-  p <- tergmLite::stergm_prep(nw, x$formation, x$coef.diss$dissolution, x$coef.form,
-                              x$coef.diss$coef.adj, x$constraints)
-  p$model.form$formula <- NULL
-  p$model.diss$formula <- NULL
-  dat$p <- p
-```
-
-4) Reinitialize heterosexual network
-
-```r
-## Lines 875-893
-reinit_het <- function(x, param, init, control, s) {
-  dat <- list()
-  dat$el <- x$el[[s]]
-  dat$param <- param
-  dat$param$modes <- 1
-  dat$control <- control
-  dat$nwparam <- x$nwparam
-  dat$epi <- sapply(x$epi, function(var) var[s])
-  names(dat$epi) <- names(x$epi)
-  dat$attr <- x$attr[[s]]
-  dat$stats <- list()
-  dat$stats$nwstats <- x$stats$nwstats[[s]]
-  dat$temp <- list()
-
-  dat$param$modes <- 1
-  class(dat) <- "dat"
-
-  return(dat)
-}
-```
-
 
 ## Acts module
 
-Creating edgelist object with references to dat$el
+Creating edgelist object with references to `dat$el` instead of pulling from `dat$nw`.
 
 ```r
 ## Lines 36-60 (Lines 43, 51, 59)
@@ -109,8 +69,7 @@ Creating edgelist object with references to dat$el
 
 ## Births module
 
-1) Updating dat$el for MSM and heterosexual populations using add_vertices function within tergmLite 
-
+1) Updating `dat$el` using `add_vertices`. This function only adjusts the `n` attribute on `dat$el` to account for population growth.
 ```r
 ## Lines 55-60 (Line 58)
 # Update Networks
@@ -119,17 +78,9 @@ Creating edgelist object with references to dat$el
       dat$el[[i]] <- tergmLite::add_vertices(dat$el[[i]], nBirths)
     }
   }
-
-## Lines 206-210 (Line 209)
-# Update Population Structure
-  if (nBirths > 0) {
-    dat <- setBirthAttr_het(dat, at, nBirths)
-    dat$el <- tergmLite::add_vertices(dat$el, nBirths)
-  }
-
 ```
 
-2) stopifnot check for dat$el length 
+2) `stopifnot` check for `dat$el` length 
 
 ```r
 ## Lines 212-214 (Line 212)
@@ -140,7 +91,7 @@ Creating edgelist object with references to dat$el
 
 ## Deaths module
 
-1) Updating dat$el for MSM and heterosexual populations using delete_vertices function within tergmLite 
+1) Updating `dat$el` for using `delete_vertices` instead of `network::delete.vertices`. This function "removes" nodes by permuting the edgelist downward when a specific nodal ID is counted as removed. 
 
 ```r
 ## Lines 54-62 (Lines 57, 60)
@@ -153,25 +104,11 @@ Creating edgelist object with references to dat$el
     if (unique(sapply(dat$attr, length)) != attributes(dat$el[[1]])$n) {
       stop("mismatch between el and attr length in death mod")
     }
-
-## Lines 161-164 (Line 163)
- ## 4. Update Population Structure ##
-  inactive <- which(dat$attr$active == 0)
-  dat$el <- tergmLite::delete_vertices(dat$el, inactive)
-  dat$attr <- deleteAttr(dat$attr, inactive)
-```
-2) stopifnot check for dat$el length 
-
-```r
-## Lines 166-168 (Line 166)
-  if (unique(sapply(dat$attr, length)) != attributes(dat$el)$n) {
-    stop("mismatch between el and attr length in death mod")
-  }
 ```
 
 ## Disclosure module
 
-1) Creating edgelist object with references to dat$el
+1) Creating edgelist object with references to `dat$el`
 
 ```r
 ## Lines 36-61 (Lines 44, 54, 60)
@@ -202,7 +139,7 @@ Creating edgelist object with references to dat$el
       el <- dat$el[[3]]
     }
 ```
-2) Creating master edgelist using dat$el
+2) Creating master edgelist using `dat$el`
 ```r
 ## Lines 136-144 (Line 138)
   if (at > 2) {
@@ -220,7 +157,7 @@ Creating edgelist object with references to dat$el
 
 ## Risk history module
 
-1) Get degree distribution values from dat$el
+1) Get degree distribution values from `dat$el` using `get_degree`. This is a relatively new function within EpiModel, and is much faster than using `summary(nw ~ sociality(base = 0))` to extract these data.
 
 ```r
 ## Lines 46-48
@@ -309,7 +246,7 @@ Creating edgelist object with references to dat$el
 }
 ```
 
-2) Calculate resimulated network statistics
+2) Calculate resimulated network statistics. This could be expanded upon to calculate any number of other summary statistics. 
 
 ```r
 ## Lines 95-110 (Lines 98, 99, 101)
@@ -331,88 +268,9 @@ calc_resim_nwstats <- function(dat, at) {
   }
 ```
 
-3) Use edgelist to create attributes to update network parameters
-
-```r
-## Lines 182-203
-updatenwp_msm <- function(dat, network) {
-
-  n <- attributes(dat$el[[1]])$n
-  maxdyads <- choose(n, 2)
-
-  p <- dat$p[[network]]
-
-  if (network == 1) {
-
-    mf <- p$model.form
-    md <- p$model.diss
-    mhf <- p$MHproposal.form
-    mhd <- p$MHproposal.diss
-
-    if (!identical(mf$coef.names, c("edges",
-                                    "nodefactor.deg.pers.1",
-                                    "nodefactor.deg.pers.2",
-                                    "absdiff.sqrt.age",
-                                    "nodematch.role.class.I",
-                                    "nodematch.role.class.R"))) {
-      stop("updatenwp_msm will not currently work with this formula, contact SJ")
-    }
-```
-
-4) Get degree distributions from dat$el
- 
-```r
-## Line 211
-   dat$attr$deg.pers <- get_degree(dat$el[[2]])
-
-## Line 289
-   dat$attr$deg.pers <- get_degree(dat$el[[1]])
-
-## Line 376 
-   dat$attr$deg.pers <- get_degree(dat$el[[2]])
-
-```
-
-5) Simulate edgelist for heterosexual population
-
-```r
-## Lines 448-465
-simnet_het <- function(dat, at) {
-
-  # Update edges coefficients
-  dat <- edges_correct_het(dat, at)
-
-  # Update internal ergm data
-  dat <- update_nwp_het(dat)
-
-  # Pull network parameters
-  nwparam <- get_nwparam(dat)
-
-  # Simulate edgelist
-  dat$el <- tergmLite::simulate_network(p = dat$p,
-                                        el = dat$el,
-                                        coef.form = nwparam$coef.form,
-                                        coef.diss = nwparam$coef.diss$coef.adj)
-
-  return(dat)
-```
-
-6) Update network parameters for heterosexual population and update attributes
-
-```r
-## Lines 468-475
-update_nwp_het <- function(dat) {
-
-  mf <- dat$p$model.form
-  md <- dat$p$model.diss
-  mhf <- dat$p$MHproposal.form
-  mhd <- dat$p$MHproposal.diss
-
-  n <- attributes(dat$el)$n
-```
 ## Transmission module
 
-Create dat$el for transmission
+Extract `dat$el` for transmission instead of referencing `dat$nw`.
 
 ```r
 ## Lines 371-375
