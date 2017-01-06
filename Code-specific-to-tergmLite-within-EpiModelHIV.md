@@ -1,4 +1,4 @@
-This page outlines the changes made to the earlier EpiModelHIV codebase, which evolved from Mardham, to handle the tergmLite simulation framework. tergmLite converts the network class object in the initialization module into a list class object that is used by ergm's initial dynamic resimulation C code. 
+This page outlines the changes made to the earlier EpiModelHIV codebase, which evolved from Mardham, to handle the tergmLite simulation framework. Reading and writing network class objects was the primary computational bottleneck in simulation side of our network modeling. tergmLite converts the network class object in the initialization module into a list class object that is used by ergm's initial dynamic resimulation C code, then updates the relevant attribute values and other nodal and graph-level covariates that may change at each time step as the population size and composition evolves.
 
 ## Acts module
 
