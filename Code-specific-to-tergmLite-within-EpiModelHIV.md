@@ -1,5 +1,4 @@
-# tergmLite changes within EpiModelHIV
-Most of these changes include references to dat$el or dat$p, which are the new list-based formats for the network
+This page outlines the changes made to the earlier EpiModelHIV codebase, which evolved from Mardham, to handle the tergmLite simulation framework. tergmLite converts the network class object in the initialization module into a list class object that is used by ergm's initial dynamic resimulation C code. 
 
 ## Acts module
 
