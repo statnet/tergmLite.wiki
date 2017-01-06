@@ -41,7 +41,7 @@ Creating edgelist object with references to dat$el
 # Update Networks
   if (nBirths > 0) {
     for (i in 1:3) {
-      dat$el[[i]] <- add_vertices(dat$el[[i]], nBirths)
+      dat$el[[i]] <- tergmLite::add_vertices(dat$el[[i]], nBirths)
     }
   }
 
@@ -49,7 +49,7 @@ Creating edgelist object with references to dat$el
 # Update Population Structure
   if (nBirths > 0) {
     dat <- setBirthAttr_het(dat, at, nBirths)
-    dat$el <- add_vertices(dat$el, nBirths)
+    dat$el <- tergmLite::add_vertices(dat$el, nBirths)
   }
 
 ```
@@ -82,7 +82,7 @@ Creating edgelist object with references to dat$el
 ## Lines 161-164 (Line 163)
  ## 4. Update Population Structure ##
   inactive <- which(dat$attr$active == 0)
-  dat$el <- delete_vertices(dat$el, inactive)
+  dat$el <- tergmLite::delete_vertices(dat$el, inactive)
   dat$attr <- deleteAttr(dat$attr, inactive)
 ```
 2) stopifnot check for dat$el length 
@@ -144,7 +144,7 @@ Creating edgelist object with references to dat$el
 1) Create dat$el and dat$p for MSM, use stergm_prep and ergm_prep functions within tergmLite
 ```r
 ### Lines 45-60
- dat$el <- list()
+  dat$el <- list()
   dat$p <- list()
   for (i in 1:2) {
     dat$el[[i]] <- as.edgelist(nw[[i]])
@@ -185,7 +185,7 @@ Creating edgelist object with references to dat$el
   dat$p <- p
 ```
 
-3) Reinitialize heterosexual network
+4) Reinitialize heterosexual network
 
 ```r
 ## Lines 875-893
@@ -212,7 +212,9 @@ reinit_het <- function(x, param, init, control, s) {
 
 
 ## Risk history module
+
 1) Get degree distribution values from dat$el
+
 ```r
 ## Lines 46-48
   main.deg <- get_degree(dat$el[[1]])
@@ -222,16 +224,25 @@ reinit_het <- function(x, param, init, control, s) {
 ```
 ## Network resimulation module
 
-1) Update terms in edgelist and create new edges
+1) Get degree, update terms in edgelist, and create new edges
 
 ```r
-## Lines 25-68
+## Lines 23-91
+  ## Main network
+  nwparam.m <- EpiModel::get_nwparam(dat, network = 1)
+
+  if (dat$param$method == 1) {
+    dat$attr$deg.pers <- get_degree(dat$el[[2]])
+  } else {
+    dat$attr$deg.pers <- paste0(dat$attr$race, get_degree(dat$el[[2]]))
+  }
+  dat <- tergmLite::updateModelTermInputs(dat, network = 1)
+
   dat$el[[1]] <- tergmLite::simulate_network(p = dat$p[[1]],
                                              el = dat$el[[1]],
                                              coef.form = nwparam.m$coef.form,
                                              coef.diss = nwparam.m$coef.diss$coef.adj,
                                              save.changes = TRUE)
-
 
   dat$temp$new.edges <- NULL
   if (at == 2) {
@@ -245,7 +256,13 @@ reinit_het <- function(x, param, init, control, s) {
 
   ## Casual network
   nwparam.p <- EpiModel::get_nwparam(dat, network = 2)
-  dat <- updatenwp_msm(dat, network = 2)
+
+  if (dat$param$method == 1) {
+    dat$attr$deg.main <- get_degree(dat$el[[1]])
+  } else {
+    dat$attr$deg.main <- paste0(dat$attr$race, get_degree(dat$el[[1]]))
+  }
+  dat <- tergmLite::updateModelTermInputs(dat, network = 2)
 
   dat$el[[2]] <- tergmLite::simulate_network(p = dat$p[[2]],
                                              el = dat$el[[2]],
@@ -265,17 +282,30 @@ reinit_het <- function(x, param, init, control, s) {
 
   ## One-off network
   nwparam.i <- EpiModel::get_nwparam(dat, network = 3)
-  dat <- updatenwp_msm(dat, network = 3)
+
+  if (dat$param$method == 1) {
+    dat$attr$deg.pers <- get_degree(dat$el[[2]])
+  } else {
+    dat$attr$deg.pers <- paste0(dat$attr$race, get_degree(dat$el[[2]]))
+  }
+  dat <- tergmLite::updateModelTermInputs(dat, network = 3)
 
   dat$el[[3]] <- tergmLite::simulate_ergm(p = dat$p[[3]],
                                           el = dat$el[[3]],
                                           coef = nwparam.i$coef.form)
+
+  if (dat$control$save.nwstats == TRUE) {
+    dat <- calc_resim_nwstats(dat, at)
+  }
+
+  return(dat)
+}
 ```
 
 2) Calculate resimulated network statistics
 
 ```r
-## Lines 78-93 (Lines 81, 82, 84)
+## Lines 95-110 (Lines 98, 99, 101)
 calc_resim_nwstats <- function(dat, at) {
 
   for (nw in 1:3) {
@@ -297,7 +327,7 @@ calc_resim_nwstats <- function(dat, at) {
 3) Use edgelist to create attributes to update network parameters
 
 ```r
-## Lines 164-176
+## Lines 182-203
 updatenwp_msm <- function(dat, network) {
 
   n <- attributes(dat$el[[1]])$n
@@ -325,13 +355,13 @@ updatenwp_msm <- function(dat, network) {
 4) Get degree distributions from dat$el
  
 ```r
-## Line 193
+## Line 211
    dat$attr$deg.pers <- get_degree(dat$el[[2]])
 
-## Line 271
+## Line 289
    dat$attr$deg.pers <- get_degree(dat$el[[1]])
 
-## Line 358 
+## Line 376 
    dat$attr$deg.pers <- get_degree(dat$el[[2]])
 
 ```
@@ -339,7 +369,7 @@ updatenwp_msm <- function(dat, network) {
 5) Simulate edgelist for heterosexual population
 
 ```r
-## Lines 430-447
+## Lines 448-465
 simnet_het <- function(dat, at) {
 
   # Update edges coefficients
@@ -363,7 +393,7 @@ simnet_het <- function(dat, at) {
 6) Update network parameters for heterosexual population and update attributes
 
 ```r
-## Lines 450-457
+## Lines 468-475
 update_nwp_het <- function(dat) {
 
   mf <- dat$p$model.form
