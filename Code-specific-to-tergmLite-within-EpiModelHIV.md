@@ -1,4 +1,75 @@
-This page outlines the changes made to the earlier EpiModelHIV codebase, which evolved from Mardham, to handle the tergmLite simulation framework. Reading and writing network class objects was the primary computational bottleneck in simulation side of our network modeling. tergmLite converts the network class object in the initialization module into a list class object that is used by ergm's initial dynamic resimulation C code, then updates the relevant attribute values and other nodal and graph-level covariates that may change at each time step as the population size and composition evolves.
+This page outlines the changes made to the earlier EpiModelHIV codebase, which evolved from Mardham, to handle the tergmLite simulation framework. Reading and writing network class objects was the primary computational bottleneck in simulation side of our network modeling. tergmLite converts the network class object in the initialization module into a list class object that is used by ergm's initial dynamic resimulation C code, then updates the relevant attribute values and other nodal and graph-level covariates that may change at each time step as the population size and composition evolves. 
+
+## Initialize module
+1) Create dat$el and dat$p for MSM, use stergm_prep and ergm_prep functions within tergmLite
+```r
+### Lines 45-60
+  dat$el <- list()
+  dat$p <- list()
+  for (i in 1:2) {
+    dat$el[[i]] <- as.edgelist(nw[[i]])
+    attributes(dat$el[[i]])$vnames <- NULL
+    p <- tergmLite::stergm_prep(nw[[i]], x[[i]]$formation, x[[i]]$coef.diss$dissolution,
+                                x[[i]]$coef.form, x[[i]]$coef.diss$coef.adj, x[[i]]$constraints)
+    p$model.form$formula <- NULL
+    p$model.diss$formula <- NULL
+    dat$p[[i]] <- p
+  }
+  dat$el[[3]] <- as.edgelist(nw[[3]])
+  attributes(dat$el[[3]])$vnames <- NULL
+  p <- tergmLite::ergm_prep(nw[[3]], x[[3]]$formation, x[[3]]$coef.form, x[[3]]$constraints)
+  p$model.form$formula <- NULL
+  dat$p[[3]] <- p
+```
+
+2) Update dat$el and dat$p for MSM population
+
+```r
+## Lines 742-743
+  dat$el <- x$el[[s]]
+  dat$p <- x$p[[s]]
+```
+
+3) Create dat$el and dat$p for heterosexual population
+
+```r
+## Lines 789-797
+ nw <- simulate(x$fit, control = control.simulate.ergm(MCMC.burnin = 1e6))
+
+  dat$el <- as.edgelist(nw)
+  attributes(dat$el)$vnames <- NULL
+  p <- tergmLite::stergm_prep(nw, x$formation, x$coef.diss$dissolution, x$coef.form,
+                              x$coef.diss$coef.adj, x$constraints)
+  p$model.form$formula <- NULL
+  p$model.diss$formula <- NULL
+  dat$p <- p
+```
+
+4) Reinitialize heterosexual network
+
+```r
+## Lines 875-893
+reinit_het <- function(x, param, init, control, s) {
+  dat <- list()
+  dat$el <- x$el[[s]]
+  dat$param <- param
+  dat$param$modes <- 1
+  dat$control <- control
+  dat$nwparam <- x$nwparam
+  dat$epi <- sapply(x$epi, function(var) var[s])
+  names(dat$epi) <- names(x$epi)
+  dat$attr <- x$attr[[s]]
+  dat$stats <- list()
+  dat$stats$nwstats <- x$stats$nwstats[[s]]
+  dat$temp <- list()
+
+  dat$param$modes <- 1
+  class(dat) <- "dat"
+
+  return(dat)
+}
+```
+
 
 ## Acts module
 
@@ -142,75 +213,7 @@ Creating edgelist object with references to dat$el
     dat$temp$discl.list <- discl.list[m, ]
   }
 ```
-## Initialize module
-1) Create dat$el and dat$p for MSM, use stergm_prep and ergm_prep functions within tergmLite
-```r
-### Lines 45-60
-  dat$el <- list()
-  dat$p <- list()
-  for (i in 1:2) {
-    dat$el[[i]] <- as.edgelist(nw[[i]])
-    attributes(dat$el[[i]])$vnames <- NULL
-    p <- tergmLite::stergm_prep(nw[[i]], x[[i]]$formation, x[[i]]$coef.diss$dissolution,
-                                x[[i]]$coef.form, x[[i]]$coef.diss$coef.adj, x[[i]]$constraints)
-    p$model.form$formula <- NULL
-    p$model.diss$formula <- NULL
-    dat$p[[i]] <- p
-  }
-  dat$el[[3]] <- as.edgelist(nw[[3]])
-  attributes(dat$el[[3]])$vnames <- NULL
-  p <- tergmLite::ergm_prep(nw[[3]], x[[3]]$formation, x[[3]]$coef.form, x[[3]]$constraints)
-  p$model.form$formula <- NULL
-  dat$p[[3]] <- p
-```
 
-2) Update dat$el and dat$p for MSM population
-
-```r
-## Lines 742-743
-  dat$el <- x$el[[s]]
-  dat$p <- x$p[[s]]
-```
-
-3) Create dat$el and dat$p for heterosexual population
-
-```r
-## Lines 789-797
- nw <- simulate(x$fit, control = control.simulate.ergm(MCMC.burnin = 1e6))
-
-  dat$el <- as.edgelist(nw)
-  attributes(dat$el)$vnames <- NULL
-  p <- tergmLite::stergm_prep(nw, x$formation, x$coef.diss$dissolution, x$coef.form,
-                              x$coef.diss$coef.adj, x$constraints)
-  p$model.form$formula <- NULL
-  p$model.diss$formula <- NULL
-  dat$p <- p
-```
-
-4) Reinitialize heterosexual network
-
-```r
-## Lines 875-893
-reinit_het <- function(x, param, init, control, s) {
-  dat <- list()
-  dat$el <- x$el[[s]]
-  dat$param <- param
-  dat$param$modes <- 1
-  dat$control <- control
-  dat$nwparam <- x$nwparam
-  dat$epi <- sapply(x$epi, function(var) var[s])
-  names(dat$epi) <- names(x$epi)
-  dat$attr <- x$attr[[s]]
-  dat$stats <- list()
-  dat$stats$nwstats <- x$stats$nwstats[[s]]
-  dat$temp <- list()
-
-  dat$param$modes <- 1
-  class(dat) <- "dat"
-
-  return(dat)
-}
-```
 
 
 ## Risk history module
