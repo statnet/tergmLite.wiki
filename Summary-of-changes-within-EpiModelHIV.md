@@ -1,3 +1,6 @@
+# tergmLite changes within EpiModelHIV
+Most of these changes include references to dat$el or dat$p, which are the new list-based formats for the network
+
 ## Acts module
 
 Creating edgelist object with references to dat$el
